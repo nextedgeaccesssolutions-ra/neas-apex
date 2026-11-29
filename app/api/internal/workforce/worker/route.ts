@@ -220,7 +220,7 @@ async function listGeminiModels(apiKey: string, timeoutMs = 15_000): Promise<str
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
     headers: { "x-goog-api-key": apiKey },
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) return [];
   const payload = await response.json().catch(() => null) as {
@@ -306,7 +306,7 @@ async function generateViaOpenAICompatible(baseUrl: string, apiKey: string, mode
         max_tokens: 1200,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(25_000),
     });
   } catch (cause) {
     throw new Error("LM Studio server unreachable at " + baseUrl + ". Start LM Studio, load a model, and enable the local server. (" + (cause instanceof Error ? cause.message : String(cause)) + ")");
