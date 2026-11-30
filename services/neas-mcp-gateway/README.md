@@ -34,9 +34,16 @@ Use OpenRouter model IDs ending in `:free` where available, or set `AI_ALLOWED_M
 
 ## Client configuration
 
-### Claude Code (local stdio is simplest)
+### Claude Code (local stdio)
 
-This HTTP service is remote-capable. For local stdio integration, run a local MCP proxy/client that connects to `/mcp`, or use the remote HTTP transport supported by your installed Claude Code version. Example remote registration:
+Build once, then register the local stdio process:
+
+```bash
+npm install && npm run build
+claude mcp add neas-gateway -- node "/absolute/path/to/neas-apex/services/neas-mcp-gateway/dist/server.js" --stdio
+```
+
+### Claude Code (remote HTTP)
 
 ```bash
 claude mcp add --transport http neas-gateway https://YOUR_HOST/mcp --header "Authorization: Bearer YOUR_MCP_ACCESS_TOKEN"
