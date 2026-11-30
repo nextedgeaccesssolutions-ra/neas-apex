@@ -1,11 +1,10 @@
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 
 const port = Number(process.env.PORT ?? 8787);
-const baseUrl = (process.env.AI_BASE_URL ?? "https://openrouter.ai/api/v1").replace(/\\/$/, "");
+const baseUrl = (process.env.AI_BASE_URL ?? "https://openrouter.ai/api/v1").replace(/\/$/, "");
 const allowedRepos = new Set((process.env.GITHUB_ALLOWED_REPOS ?? "").split(",").map(x => x.trim()).filter(Boolean));
 const allowedModels = new Set((process.env.AI_ALLOWED_MODELS ?? "").split(",").map(x => x.trim()).filter(Boolean));
 const writesEnabled = process.env.MCP_ENABLE_GITHUB_WRITES === "true";
@@ -24,7 +23,7 @@ async function body(req: IncomingMessage): Promise<unknown> {
 }
 function auth(req: IncomingMessage) {
   const expected = process.env.MCP_ACCESS_TOKEN;
-  const supplied = req.headers.authorization?.replace(/^Bearer\\s+/i, "");
+  const supplied = req.headers.authorization?.replace(/^Bearer\s+/i, "");
   return Boolean(expected && supplied && supplied.length === expected.length &&
     Buffer.from(supplied).equals(Buffer.from(expected)));
 }
