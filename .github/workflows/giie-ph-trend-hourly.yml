@@ -35,7 +35,7 @@ jobs:
           done
 
       - name: Checkout NEAS APEX
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v7.1.0
