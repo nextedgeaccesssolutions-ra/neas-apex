@@ -42,9 +42,19 @@ This HTTP service is remote-capable. For local stdio integration, run a local MC
 claude mcp add --transport http neas-gateway https://YOUR_HOST/mcp --header "Authorization: Bearer YOUR_MCP_ACCESS_TOKEN"
 ```
 
-### Codex
+### Codex (local stdio)
 
-Add an MCP server entry to `~/.codex/config.toml` using the remote HTTP transport supported by your installed Codex version. Keep the bearer token in the local environment or supported secret store; do not commit it.
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.neas-gateway]
+command = "node"
+args = ["/absolute/path/to/neas-apex/services/neas-mcp-gateway/dist/server.js", "--stdio"]
+```
+
+### Codex (remote HTTP)
+
+Use the remote MCP server configuration supported by your installed Codex version and set the bearer token through its supported secret/environment mechanism. Do not commit tokens.
 
 ### ChatGPT
 
