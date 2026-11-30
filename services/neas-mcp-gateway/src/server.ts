@@ -1,6 +1,7 @@
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
 const port = Number(process.env.PORT ?? 8787);
@@ -142,26 +143,32 @@ function createMcpServer() {
   return server;
 }
 
-const httpServer = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", "http://localhost");
-  if (url.pathname === "/health") return json(res, 200, { ok: true, service: "neas-universal-ai-mcp-gateway" });
-  if (url.pathname !== "/mcp") return json(res, 404, { error: "Not found" });
-  if (!auth(req)) return json(res, 401, { error: "Unauthorized" });
-  if (!["POST", "GET", "DELETE"].includes(req.method ?? "")) return json(res, 405, { error: "Method not allowed" });
-  try {
-    const parsed = req.method === "POST" ? await body(req) : undefined;
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    const server = createMcpServer();
-    await server.connect(transport);
-    await transport.handleRequest(req, res, parsed);
-  } catch (error) {
-    if (!res.headersSent) json(res, 500, { error: error instanceof Error ? error.message : "Internal error" });
-    else res.end();
-  }
-});
-
-httpServer.listen(port, "0.0.0.0", () => {
-  console.log("NEAS Universal AI MCP Gateway listening on " + port);
-});
-process.on("SIGINT", () => httpServer.close());
-process.on("SIGTERM", () => httpServer.close());
+if (process.argv.includes("--stdio")) {
+  const transport = new StdioServerTransport();
+  await createMcpServer().connect(transport);
+} else {
+  const httpServer = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/health") return json(res, 200, { ok: true, service: "neas-universal-ai-mcp-gateway" });
+    if (url.pathname !== "/mcp") return json(res, 404, { error: "Not found" });
+    if (!auth(req)) return json(res, 401, { error: "Unauthorized" });
+    if (!["POST", "GET", "DELETE"].includes(req.method ?? "")) return json(res, 405, { error: "Method not allowed" });
+    try {
+      const parsed = req.method === "POST" ? await body(req) : undefined;
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      const server = createMcpServer();
+      await server.connect(transport);
+      await transport.handleRequest(req, res, parsed);
+    } catch (error) {
+      if (!res.headersSent) json(res, 500, { error: error instanceof Error ? error.message : "Internal error" });
+      else res.end();
+    }
+  });
+  
+  httpServer.listen(port, "0.0.0.0", () => {
+    console.log("NEAS Universal AI MCP Gateway listening on " + port);
+  });
+  process.on("SIGINT", () => httpServer.close());
+  process.on("SIGTERM", () => httpServer.close());
+  
+}
