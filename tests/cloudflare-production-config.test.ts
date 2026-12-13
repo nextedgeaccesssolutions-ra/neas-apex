@@ -12,7 +12,9 @@ describe("Cloudflare production configuration", () => {
       'PROD_URL: "https://neas-apex.nextedgeaccesssolutions.workers.dev"',
     );
     expect(workflow).not.toContain("VERCEL_PROTECTION_BYPASS");
-    expect(workflow).not.toContain("neas-apex-nextedgeaccesssolutions-neas.vercel.app");
+    expect(workflow).not.toContain(
+      "neas-apex-nextedgeaccesssolutions-neas.vercel.app",
+    );
   });
 
   it("gives Cloudflare-specific guidance when the Gemini secret is missing", () => {
