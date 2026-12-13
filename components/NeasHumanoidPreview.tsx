@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 const teams = [
@@ -7,17 +10,43 @@ const teams = [
   ["OPS-04", "Operations", "Offshore · Onshore · Power generation"],
 ];
 
+type HumanoidState = "standby" | "listening" | "thinking" | "speaking";
+
 export default function NeasHumanoidPreview() {
+  const [state, setState] = useState<HumanoidState>("standby");
+
+  useEffect(() => {
+    const onVoice = (event: Event) => {
+      const detail = (event as CustomEvent<{ listening?: boolean }>).detail;
+      setState(detail?.listening ? "listening" : "standby");
+    };
+    const onProcessing = (event: Event) => {
+      const detail = (event as CustomEvent<{ processing?: boolean }>).detail;
+      setState(detail?.processing ? "thinking" : "standby");
+    };
+    const onSpeaking = (event: Event) => {
+      const detail = (event as CustomEvent<{ speaking?: boolean }>).detail;
+      setState(detail?.speaking ? "speaking" : "standby");
+    };
+    window.addEventListener("neas-ai-voice-state", onVoice);
+    window.addEventListener("neas-ai-processing", onProcessing);
+    window.addEventListener("neas-ai-speaking", onSpeaking);
+    return () => {
+      window.removeEventListener("neas-ai-voice-state", onVoice);
+      window.removeEventListener("neas-ai-processing", onProcessing);
+      window.removeEventListener("neas-ai-speaking", onSpeaking);
+    };
+  }, []);
   return <main className="neas-humanoid">
     <header className="nh-topbar">
       <Link href="/" className="nh-brand"><span className="nh-mark">N</span><span>NEAS <b>APEX</b><small>HUMANOID LAB</small></span></Link>
-      <span className="nh-meta"><i/> ORIGINAL CONCEPT / STATIC PREVIEW</span>
+      <span className="nh-meta"><i/> LIVE AI STATUS / STATIC PREVIEW</span>
       <Link href="/" className="nh-back">← COMMAND CENTER</Link>
     </header>
     <section className="nh-intro"><p> NEXTEDGE ACCESS SOLUTIONS · AI WORKFORCE</p><h1>Meet the <em>NEAS Sentinel.</em></h1><div>An original humanoid interface concept for engineering intelligence, project coordination and operational support.</div></section>
     <section className="nh-stage" aria-label="Static NEAS Sentinel humanoid preview">
       <div className="nh-grid"/>
-      <span className="nh-label nh-left">FIG. 01 / NEAS SENTINEL</span><span className="nh-label nh-right">VISUAL STATE <b>STANDBY</b></span>
+      <span className="nh-label nh-left">FIG. 01 / NEAS SENTINEL</span><span className="nh-label nh-right">AI STATE <b>{state.toUpperCase()}</b></span>
       <div className="nh-ring nh-ring-a"/><div className="nh-ring nh-ring-b"/>
       <div className="nh-figure">
         <svg viewBox="0 0 420 520" role="img" aria-labelledby="sentinel-title">
@@ -44,7 +73,7 @@ export default function NeasHumanoidPreview() {
     </section>
     <section className="nh-lower">
       <div className="nh-panel"><p className="nh-kicker">SPECIALIST CONTEXT</p><h2>Built around NEAS operations</h2><div className="nh-modules">{teams.map(([code,name,desc])=><article key={code}><small>{code}</small><h3>{name}</h3><p>{desc}</p></article>)}</div></div>
-      <aside className="nh-panel"><p className="nh-kicker">SEPARATE FUTURE PHASES</p><article className="nh-phase"><small>PHASE 02</small><div><b>Humanoid assembly</b><p>Separate module · Not activated</p></div><strong>PLANNED</strong></article><article className="nh-phase"><small>PHASE 03</small><div><b>Optional camera tracking</b><p>Permission-gated · Camera remains off</p></div><strong>OFF</strong></article><p className="nh-note">This first preview is intentionally static. No camera, microphone, animation loop or device tracking starts on this page.</p></aside>
+      <aside className="nh-panel"><p className="nh-kicker">SEPARATE FUTURE PHASES</p><article className="nh-phase"><small>PHASE 02</small><div><b>Humanoid assembly</b><p>Separate module · Not activated</p></div><strong>PLANNED</strong></article><article className="nh-phase"><small>PHASE 03</small><div><b>Optional camera tracking</b><p>Permission-gated · Camera remains off</p></div><strong>OFF</strong></article><p className="nh-note">The humanoid visual remains static. Its status follows the existing voice assistant events. Microphone access remains user-initiated; no camera, animation loop or device tracking starts on this page.</p></aside>
     </section>
     <footer className="nh-footer"><span>© {new Date().getFullYear()} NEXTEDGE ACCESS SOLUTIONS</span><span>ORIGINAL NEAS DESIGN · NO THIRD-PARTY HUMANOID ASSETS</span></footer>
   </main>;
