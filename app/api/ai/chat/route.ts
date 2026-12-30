@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
   if (!rate.allowed) return deny("Free AI usage limit reached for now. Please wait and try again.", 429);
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return deny("Free AI is not configured yet. Add GEMINI_API_KEY in Vercel Environment Variables.", 503);
+  if (!apiKey) return deny("Free AI is not configured yet. Add GEMINI_API_KEY as a Cloudflare Worker secret.", 503);
 
   let payload: { messages?: unknown; image?: unknown; audio?: unknown; specialist?: unknown };
   try {
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
           || /model.{0,80}(not found|does not exist|unsupported)/i.test(message);
         if (unavailable && index < MODEL_CANDIDATES.length - 1) continue;
         if (candidateResponse.status === 429) return deny("AI capacity is temporarily busy. Please try again shortly.", 429);
-        if (unavailable) return deny("No supported fast Gemini model is available to this API key. Configure GEMINI_FAST_MODEL in Vercel.", 502);
+        if (unavailable) return deny("No supported fast Gemini model is available to this API key. Configure GEMINI_FAST_MODEL in the Cloudflare Worker environment.", 502);
         if (candidateResponse.status === 400) return deny("The AI service rejected this request. Check the message or attachment and retry.", 400);
         return deny("The NEAS AI service is temporarily unavailable.", 502);
       }

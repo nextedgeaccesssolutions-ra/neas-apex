@@ -165,8 +165,13 @@ function databaseConfig() {
   const baseUrl = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!baseUrl || !serviceKey) throw new Error("Trend storage requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
-  const parsed = new URL(baseUrl);
-  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".supabase.co")) throw new Error("Trend storage requires the approved HTTPS Supabase project URL.");
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error("Trend storage requires SUPABASE_URL to be a valid HTTPS Supabase project URL.");
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".supabase.co") || parsed.username || parsed.password) throw new Error("Trend storage requires the approved HTTPS Supabase project URL.");
   return { baseUrl, serviceKey };
 }
 async function databaseRequest<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown, prefer?: string): Promise<T> {
