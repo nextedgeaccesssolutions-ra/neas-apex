@@ -4,11 +4,10 @@ on:
   push:
     branches:
       - main
-      - feature/giie-cms-publisher-bridge
+      - fix/pr-93-cms-bridge-rebase
   pull_request:
     branches:
       - main
-      - feature/giie-commercial-opportunity-engine
 
 permissions:
   contents: read

@@ -19,10 +19,12 @@ describe("NEAS CMS connector signing", () => {
     ));
   });
 
-  it("rejects non-HTTPS, foreign-host and wrong-path endpoints", () => {
+  it("rejects non-HTTPS, foreign-host, non-default-port and wrong-path endpoints", () => {
     expect(() => resolveNeasCmsEndpoint("http://www.nextedge-access-solutions.com/api/integrations/giie/commercial-briefs")).toThrow();
     expect(() => resolveNeasCmsEndpoint("https://attacker.example/api/integrations/giie/commercial-briefs")).toThrow();
+    expect(() => resolveNeasCmsEndpoint("https://www.nextedge-access-solutions.com:8443/api/integrations/giie/commercial-briefs")).toThrow();
     expect(() => resolveNeasCmsEndpoint("https://www.nextedge-access-solutions.com/api/admin/delete")).toThrow();
+    expect(() => resolveNeasCmsEndpoint("https://www.nextedge-access-solutions.com/api/integrations/giie/commercial-briefs?redirect=https://attacker.example")).toThrow();
   });
 
   it("accepts only the canonical production CMS integration endpoint", () => {

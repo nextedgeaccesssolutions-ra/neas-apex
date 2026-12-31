@@ -21,13 +21,21 @@ export type NeasCmsBrief = {
 };
 
 export function resolveNeasCmsEndpoint(raw: string): URL {
-  const endpoint = new URL(raw);
+  let endpoint: URL;
+  try {
+    endpoint = new URL(raw);
+  } catch {
+    throw new Error("NEAS CMS endpoint must be a valid URL.");
+  }
   if (
     endpoint.protocol !== "https:" ||
     endpoint.hostname !== "www.nextedge-access-solutions.com" ||
+    endpoint.port ||
     endpoint.pathname !== "/api/integrations/giie/commercial-briefs" ||
     endpoint.username ||
-    endpoint.password
+    endpoint.password ||
+    endpoint.search ||
+    endpoint.hash
   ) {
     throw new Error("NEAS CMS endpoint must be the approved HTTPS website integration route.");
   }
@@ -69,31 +77,35 @@ export async function submitCommercialBriefToCms(
     },
     body: serializedBody,
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     throw new Error(`NEAS CMS intake rejected the brief (HTTP ${response.status}).`);
   }
-  const result = (await response.json()) as {
-    success?: boolean;
-    duplicate?: boolean;
-    pageId?: number;
-    status?: string;
-    slug?: string;
-  };
+  const result: unknown = await response.json();
   if (
+    !result ||
+    typeof result !== "object" ||
+    !("success" in result) ||
     result.success !== true ||
+    !("pageId" in result) ||
+    typeof result.pageId !== "number" ||
     !Number.isSafeInteger(result.pageId) ||
-    (result.pageId ?? 0) < 1 ||
+    result.pageId <= 0 ||
+    !("status" in result) ||
     result.status !== "pending_review" ||
+    !("slug" in result) ||
     typeof result.slug !== "string" ||
-    result.slug.trim().length === 0
+    !result.slug.trim() ||
+    !("duplicate" in result) ||
+    typeof result.duplicate !== "boolean"
   ) {
-    throw new Error("NEAS CMS returned an invalid intake response.");
+    throw new Error("NEAS CMS returned an invalid or non-reviewable intake response.");
   }
   return {
     success: true,
-    duplicate: result.duplicate === true,
+    duplicate: result.duplicate,
     pageId: result.pageId,
     status: "pending_review",
     slug: result.slug,
