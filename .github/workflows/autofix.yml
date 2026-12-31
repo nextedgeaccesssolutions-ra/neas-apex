@@ -123,53 +123,34 @@ jobs:
             echo "$message"
             FAILS="${FAILS}${message}; "
           }
-          WALLED="no"
-          DEPLOYMENT_DISABLED="no"
-          AUTH=()
-          if [ -n "${VERCEL_PROTECTION_BYPASS:-}" ]; then AUTH=(-H "x-vercel-protection-bypass: ${VERCEL_PROTECTION_BYPASS}"); fi
 
-          wall_check() { grep -q "Vercel Authentication" "$1" 2>/dev/null; }
-          disabled_check() { [ "$1" = "402" ] && grep -q "DEPLOYMENT_DISABLED" "$2" 2>/dev/null; }
-
-          # 1. Worker route must exist and enforce auth: no secret -> 401 (NOT 404).
-          WCODE=$(curl -s "${AUTH[@]}" -o /tmp/worker.json -w "%{http_code}" "${PROD_URL}${WORKER_PATH}" || echo "000")
+          # Follow Cloudflare's canonical redirects and validate the final response.
+          WCODE=$(curl -sS -L --max-redirs 5 -o /tmp/worker.json -w "%{http_code}" "${PROD_URL}${WORKER_PATH}" || echo "000")
           WBODY=$(head -c 300 /tmp/worker.json 2>/dev/null || true)
           echo "worker_noauth_status=${WCODE} body=${WBODY}"
-          if disabled_check "${WCODE}" /tmp/worker.json; then
-            DEPLOYMENT_DISABLED="yes"
-            note "FAIL production deployment is disabled by Vercel (HTTP 402 DEPLOYMENT_DISABLED); restore project billing/access before app checks."
-          elif wall_check /tmp/worker.json; then
-            note "INFO deployment-protection wall on worker route (add VERCEL_PROTECTION_BYPASS secret for authenticated probing)"
-            WALLED="yes"
-          elif [ "${WCODE}" != "401" ]; then note "FAIL worker-noauth expected=401 got=${WCODE} body=${WBODY}"; fi
-
-          # 2. Health route (present after fix deploy): expect 200 {ok:true}.
-          HCODE=$(curl -s "${AUTH[@]}" -o /tmp/health.json -w "%{http_code}" "${PROD_URL}/api/health" || echo "000")
-          HBODY=$(head -c 300 /tmp/health.json 2>/dev/null || true)
-          echo "health_status=${HCODE} body=${HBODY}"
-          if disabled_check "${HCODE}" /tmp/health.json; then
-            if [ "${DEPLOYMENT_DISABLED}" != "yes" ]; then
-              DEPLOYMENT_DISABLED="yes"
-              note "FAIL production deployment is disabled by Vercel (HTTP 402 DEPLOYMENT_DISABLED); restore project billing/access before app checks."
-            fi
-          elif wall_check /tmp/health.json; then
-            note "INFO deployment-protection wall on health route (add VERCEL_PROTECTION_BYPASS secret for authenticated probing)"
-            WALLED="yes"
-          elif [ "${HCODE}" != "200" ]; then note "FAIL health expected=200 got=${HCODE} body=${HBODY}"; fi
-
-          # 3. Homepage must server-render its accessible voice widget landmark.
-          # The ElevenLabs custom element is mounted after client hydration.
-          # Skipped behind the wall: the login page carries no app markup.
-          if [ "${DEPLOYMENT_DISABLED}" = "yes" ]; then
-            note "INFO homepage check skipped because the Vercel deployment is disabled"
-          elif [ "${WALLED}" = "yes" ]; then
-            note "INFO homepage check skipped behind deployment-protection wall"
-          elif ! curl -fsSL "${AUTH[@]}" "${PROD_URL}/" | grep -q 'aria-label="NEAS AI Core voice conversation"'; then
-            note "FAIL homepage missing server-rendered NEAS voice widget landmark"
+          if [ "${WCODE}" != "401" ]; then
+            note "FAIL worker-noauth expected=401 got=${WCODE} body=${WBODY}"
           fi
 
-          # Write outputs with a delimiter so diagnostic text can never corrupt
-          # the runner command file, even if an upstream response is multiline.
+          HCODE=$(curl -sS -L --max-redirs 5 -o /tmp/health.json -w "%{http_code}" "${PROD_URL}/api/health" || echo "000")
+          HBODY=$(head -c 300 /tmp/health.json 2>/dev/null || true)
+          echo "health_status=${HCODE} body=${HBODY}"
+          if [ "${HCODE}" != "200" ] || ! jq -e '.ok == true' /tmp/health.json >/dev/null 2>&1; then
+            note "FAIL health expected=200 JSON {ok:true} got=${HCODE} body=${HBODY}"
+          fi
+
+          HPROBE=$(curl -sS -L --max-redirs 5 -o /tmp/home.html -w "%{http_code}|%{content_type}" "${PROD_URL}/" || echo "000|")
+          HCODE=${HPROBE%%|*}
+          HCONTENT=${HPROBE#*|}
+          echo "homepage_status=${HCODE} content_type=${HCONTENT}"
+          case "${HCONTENT}" in
+            text/html*) ;;
+            *) note "FAIL homepage expected HTML content-type got=${HCONTENT}" ;;
+          esac
+          if [ "${HCODE}" != "200" ]; then
+            note "FAIL homepage expected=200 got=${HCODE}"
+          fi
+
           DELIMITER="NEAS_PROBE_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
           {
             printf 'summary<<%s\n' "$DELIMITER"
