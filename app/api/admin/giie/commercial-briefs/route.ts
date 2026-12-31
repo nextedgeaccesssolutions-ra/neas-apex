@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { consumeRateLimit, isSameOriginBrowserRequest } from "@/lib/neas-api-security";
+import {
+  consumeRateLimit,
+  isSameOriginBrowserRequest,
+} from "@/lib/neas-api-security";
 import {
   authorizeNeasScope,
   resolveNeasAdminPrincipalFromRequest,
@@ -16,36 +19,64 @@ export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 24 * 1024;
 
-const briefSchema = z.object({
-  signalId: z.string().trim().min(8).max(160).regex(/^[a-zA-Z0-9:_-]+$/),
-  title: z.string().trim().min(12).max(180),
-  industry: z.string().trim().min(2).max(80),
-  summary: z.string().trim().min(80).max(1400),
-  body: z.string().trim().min(120).max(6000),
-  seoDescription: z.string().trim().min(40).max(160),
-  sources: z.array(z.object({
-    title: z.string().trim().min(3).max(180),
-    publisher: z.string().trim().min(2).max(120),
-    url: z.string().url().max(2048),
-    // Accepted for backwards compatibility only; this client assertion is ignored.
-    official: z.boolean().optional(),
-  }).strict()).min(2).max(8),
-  // Accepted for backwards compatibility only; verification is derived below.
-  verification: z.unknown().optional(),
-}).strict();
+const briefSchema = z
+  .object({
+    signalId: z
+      .string()
+      .trim()
+      .min(8)
+      .max(160)
+      .regex(/^[a-zA-Z0-9:_-]+$/),
+    title: z.string().trim().min(12).max(180),
+    industry: z.string().trim().min(2).max(80),
+    summary: z.string().trim().min(80).max(1400),
+    body: z.string().trim().min(120).max(6000),
+    seoDescription: z.string().trim().min(40).max(160),
+    sources: z
+      .array(
+        z
+          .object({
+            title: z.string().trim().min(3).max(180),
+            publisher: z.string().trim().min(2).max(120),
+            url: z.string().url().max(2048),
+            // Accepted for backwards compatibility only; this client assertion is ignored.
+            official: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(8),
+    // Accepted for backwards compatibility only; verification is derived below.
+    verification: z.unknown().optional(),
+  })
+  .strict();
 
 type BodyReadResult =
   | { ok: true; value: unknown }
   | { ok: false; status: 400 | 413; message: string };
 
-async function readBoundedJsonBody(request: NextRequest): Promise<BodyReadResult> {
+async function readBoundedJsonBody(
+  request: NextRequest,
+): Promise<BodyReadResult> {
   const contentLength = request.headers.get("content-length");
-  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_BODY_BYTES) {
-    return { ok: false, status: 413, message: "Commercial brief exceeds the 24 KB limit." };
+  if (
+    contentLength &&
+    /^\d+$/.test(contentLength) &&
+    Number(contentLength) > MAX_BODY_BYTES
+  ) {
+    return {
+      ok: false,
+      status: 413,
+      message: "Commercial brief exceeds the 24 KB limit.",
+    };
   }
 
   if (!request.body) {
-    return { ok: false, status: 400, message: "Request body must be valid JSON." };
+    return {
+      ok: false,
+      status: 400,
+      message: "Request body must be valid JSON.",
+    };
   }
 
   const reader = request.body.getReader();
@@ -58,12 +89,20 @@ async function readBoundedJsonBody(request: NextRequest): Promise<BodyReadResult
       totalBytes += value.byteLength;
       if (totalBytes > MAX_BODY_BYTES) {
         await reader.cancel().catch(() => undefined);
-        return { ok: false, status: 413, message: "Commercial brief exceeds the 24 KB limit." };
+        return {
+          ok: false,
+          status: 413,
+          message: "Commercial brief exceeds the 24 KB limit.",
+        };
       }
       chunks.push(value);
     }
   } catch {
-    return { ok: false, status: 400, message: "Request body could not be read." };
+    return {
+      ok: false,
+      status: 400,
+      message: "Request body could not be read.",
+    };
   } finally {
     reader.releaseLock();
   }
@@ -76,16 +115,27 @@ async function readBoundedJsonBody(request: NextRequest): Promise<BodyReadResult
   }
 
   try {
-    return { ok: true, value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { ok: true, value: JSON.parse(decoded) };
   } catch {
-    return { ok: false, status: 400, message: "Request body must be valid JSON." };
+    return {
+      ok: false,
+      status: 400,
+      message: "Request body must be valid JSON.",
+    };
   }
 }
 
 function jsonError(message: string, status: number) {
   return NextResponse.json(
     { success: false, error: message },
-    { status, headers: { "Cache-Control": "no-store, max-age=0", "X-Content-Type-Options": "nosniff" } },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+      },
+    },
   );
 }
 
@@ -96,21 +146,35 @@ export async function POST(request: NextRequest) {
     return jsonError("Insufficient GIIE permissions.", 403);
   }
 
-  if (!isSameOriginBrowserRequest(request)) return jsonError("Same-origin request required.", 403);
+  if (!isSameOriginBrowserRequest(request)) {
+    return jsonError("Same-origin request required.", 403);
+  }
 
-  const rate = consumeRateLimit(request, "neas-giie-commercial-cms-submit", 5, 60_000);
-  if (!rate.allowed) return jsonError("Commercial CMS submission rate limit reached.", 429);
+  const rate = consumeRateLimit(
+    request,
+    "neas-giie-commercial-cms-submit",
+    5,
+    60_000,
+  );
+  if (!rate.allowed) {
+    return jsonError("Commercial CMS submission rate limit reached.", 429);
+  }
 
   const body = await readBoundedJsonBody(request);
   if (!body.ok) return jsonError(body.message, body.status);
 
   const parsed = briefSchema.safeParse(body.value);
-  if (!parsed.success) return jsonError("Commercial brief does not meet the market-summary schema.", 422);
+  if (!parsed.success) {
+    return jsonError("Commercial brief does not meet the market-summary schema.", 422);
+  }
 
   const hosts = new Set<string>();
   for (const source of parsed.data.sources) {
     if (!isApprovedOfficialCommercialSourceUrl(source.url)) {
-      return jsonError("All evidence links must use an approved official HTTPS source host without embedded credentials.", 422);
+      return jsonError(
+        "All evidence links must use an approved official HTTPS source host without embedded credentials.",
+        422,
+      );
     }
     hosts.add(new URL(source.url).hostname.toLowerCase());
   }
@@ -124,7 +188,10 @@ export async function POST(request: NextRequest) {
   const gate = evaluateAutoPublication(verification);
   if (!gate.eligible) return jsonError(gate.reason, 422);
   if (hosts.size < 2) {
-    return jsonError("Evidence must contain at least two independent approved official source hosts.", 422);
+    return jsonError(
+      "Evidence must contain at least two independent approved official source hosts.",
+      422,
+    );
   }
 
   const cmsBrief = {
@@ -146,10 +213,14 @@ export async function POST(request: NextRequest) {
     const result = await submitCommercialBriefToCms(cmsBrief);
     return NextResponse.json(
       { ...result, workflow: "pending_review", publication: "not_published" },
-      { status: result.duplicate ? 200 : 201, headers: { "Cache-Control": "no-store, max-age=0" } },
+      {
+        status: result.duplicate ? 200 : 201,
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "CMS submission failed.";
+    const message =
+      error instanceof Error ? error.message : "CMS submission failed.";
     return jsonError(message, 502);
   }
 }
