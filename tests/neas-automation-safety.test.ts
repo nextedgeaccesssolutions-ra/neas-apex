@@ -35,7 +35,9 @@ describe("NEAS APEX workflow safety", () => {
   });
 
   it("scopes issue-write access to the production probe and supplies repository context", () => {
-    expect(autofix).toContain("permissions:\n       contents: read\n       issues: write");
+    expect(autofix).toMatch(
+      /permissions:\s+contents: read\s+issues: write/,
+    );
     expect(autofix).toContain("      issues: write");
     expect(autofix).toContain('gh issue list --repo "$GITHUB_REPOSITORY"');
     expect(autofix).toContain(
