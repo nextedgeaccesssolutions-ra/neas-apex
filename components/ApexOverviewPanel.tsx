@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 const ACCENT = "#d4a64f";
+
 const WEATHER_LABELS: Record<number, string> = {
   0: "Clear",
   1: "Mainly clear",
@@ -57,8 +58,6 @@ type WeatherState = {
   city: string;
 };
 
-// NEAS public profiles. Use familiar Lucide symbols rather than unavailable
-// brand exports; the destination and accessible label identify each network.
 const TILES: Tile[] = [
   {
     key: "linkedin",
@@ -126,15 +125,16 @@ function Clock() {
         });
       } catch {
         if (!controller.signal.aborted) {
-          // Weather is supplemental; keep the clock usable when the endpoint
-          // is unavailable and avoid noisy console errors for visitors.
           setWeather(null);
         }
       }
     };
 
     void loadWeather();
-    const intervalId = window.setInterval(() => void loadWeather(), 20 * 60 * 1000);
+    const intervalId = window.setInterval(
+      () => void loadWeather(),
+      20 * 60 * 1000,
+    );
 
     return () => {
       controller.abort();
@@ -142,7 +142,9 @@ function Clock() {
     };
   }, []);
 
-  if (!now) return <div style={{ height: 48 }} aria-hidden="true" />;
+  if (!now) {
+    return <div style={{ height: 48 }} aria-hidden="true" />;
+  }
 
   const time = now.toLocaleTimeString("en-GB", {
     hour: "2-digit",
@@ -155,7 +157,7 @@ function Clock() {
   });
   const condition =
     weather?.code != null
-      ? WEATHER_LABELS[weather.code] ?? "Current conditions"
+      ? (WEATHER_LABELS[weather.code] ?? "Current conditions")
       : null;
 
   return (
@@ -248,7 +250,6 @@ export default function ApexOverviewPanel() {
 
   return (
     <div className="apex-overview" style={{ pointerEvents: "none" }}>
-      {/* Downward glow cone */}
       <div
         aria-hidden="true"
         style={{
@@ -264,7 +265,6 @@ export default function ApexOverviewPanel() {
         }}
       />
 
-      {/* Filament line, sliding node, and accessible toggle */}
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -316,6 +316,7 @@ export default function ApexOverviewPanel() {
           }}
         />
         <span
+          aria-hidden="true"
           style={{
             position: "absolute",
             top: 20,
@@ -331,7 +332,6 @@ export default function ApexOverviewPanel() {
         </span>
       </button>
 
-      {/* Clock and visitor-local weather */}
       <div
         style={{
           paddingLeft: 14,
@@ -343,9 +343,8 @@ export default function ApexOverviewPanel() {
         <Clock />
 
         {open && (
-          <nav
+          <div
             id={panelId}
-            aria-label="NEAS social profiles"
             style={{
               marginTop: 16,
               width: 250,
@@ -360,11 +359,11 @@ export default function ApexOverviewPanel() {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`${label} (opens in a new tab)`}
+                aria-label={label}
                 style={tileStyle}
               >
-                <span style={{ display: "flex", color: ACCENT }} aria-hidden="true">
-                  <Icon size={16} />
+                <span style={{ display: "flex", color: ACCENT }}>
+                  <Icon size={16} aria-hidden="true" />
                 </span>
                 <span
                   style={{
@@ -378,12 +377,12 @@ export default function ApexOverviewPanel() {
                 </span>
                 <ArrowUpRight
                   size={12}
-                  aria-hidden="true"
                   style={{ color: `${ACCENT}88`, flex: "none" }}
+                  aria-hidden="true"
                 />
               </a>
             ))}
-          </nav>
+          </div>
         )}
       </div>
     </div>
