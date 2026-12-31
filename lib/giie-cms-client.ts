@@ -47,7 +47,7 @@ export function createNeasCmsSignature(
 
 export async function submitCommercialBriefToCms(
   brief: NeasCmsBrief,
-): Promise<{ success: true; duplicate: boolean; pageId: number; status: string; slug: string }> {
+): Promise<{ success: true; duplicate: boolean; pageId: number; status: "pending_review"; slug: string }> {
   const rawEndpoint = process.env.NEAS_CMS_PUBLISH_URL ?? "";
   const secret = process.env.NEAS_CMS_HMAC_SECRET ?? "";
   if (secret.length < 32) throw new Error("NEAS CMS signing secret is not configured.");
@@ -83,9 +83,11 @@ export async function submitCommercialBriefToCms(
   };
   if (
     result.success !== true ||
-    typeof result.pageId !== "number" ||
-    typeof result.status !== "string" ||
-    typeof result.slug !== "string"
+    !Number.isSafeInteger(result.pageId) ||
+    (result.pageId ?? 0) < 1 ||
+    result.status !== "pending_review" ||
+    typeof result.slug !== "string" ||
+    result.slug.trim().length === 0
   ) {
     throw new Error("NEAS CMS returned an invalid intake response.");
   }
@@ -93,7 +95,7 @@ export async function submitCommercialBriefToCms(
     success: true,
     duplicate: result.duplicate === true,
     pageId: result.pageId,
-    status: result.status,
+    status: "pending_review",
     slug: result.slug,
   };
 }
