@@ -32,24 +32,6 @@ const briefSchema = z.object({
   }).strict(),
 }).strict();
 
-const OFFICIAL_SOURCE_HOSTS = [
-  "gov.ph",
-  "philgeps.gov.ph",
-  "doe.gov.ph",
-  "dpwh.gov.ph",
-  "dotr.gov.ph",
-  "erc.gov.ph",
-  "ngcp.ph",
-  "ppp.gov.ph",
-  "sec.gov.ph",
-  "psa.gov.ph",
-] as const;
-
-function isApprovedOfficialHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\\.$/, "");
-  return OFFICIAL_SOURCE_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`));
-}
-
 function jsonError(message: string, status: number) {
   return NextResponse.json(
     { success: false, error: message },
@@ -94,23 +76,14 @@ export async function POST(request: NextRequest) {
   const hosts = new Set<string>();
   for (const source of parsed.data.sources) {
     let url: URL;
-    try {
-      url = new URL(source.url);
-    } catch {
-      return jsonError("Invalid source URL.", 422);
+    try { url = new URL(source.url); } catch { return jsonError("Invalid source URL.", 422); }
+    if (url.protocol !== "https:" || url.username || url.password) {
+      return jsonError("All evidence links must use HTTPS without embedded credentials.", 422);
     }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      !isApprovedOfficialHost(url.hostname)
-    ) {
-      return jsonError("Evidence links must use HTTPS and an approved official source host.", 422);
-    }
-    hosts.add(url.hostname.toLowerCase().replace(/\\.$/, ""));
+    hosts.add(url.hostname.toLowerCase());
   }
   if (hosts.size < 2 || hosts.size !== parsed.data.verification.independentSourceCount) {
-    return jsonError("Evidence must contain the declared number of independent approved source hosts.", 422);
+    return jsonError("Evidence must contain the declared number of independent source hosts.", 422);
   }
 
   const cmsBrief = {
@@ -128,7 +101,8 @@ export async function POST(request: NextRequest) {
       { ...result, workflow: "pending_review", publication: "not_published" },
       { status: result.duplicate ? 200 : 201, headers: { "Cache-Control": "no-store, max-age=0" } },
     );
-  } catch {
-    return jsonError("CMS submission failed. Check the server-side integration configuration and CMS intake logs.", 502);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "CMS submission failed.";
+    return jsonError(message, 502);
   }
 }

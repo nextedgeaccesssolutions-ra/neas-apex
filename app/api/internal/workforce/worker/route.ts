@@ -1,11 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getNeasWorkerConfigStatus } from "@/lib/neas-workforce-worker-config";
-import {
-  getNeasWorkerRequestTimeout,
-  NEAS_WORKER_INFERENCE_BUDGET_MS,
-  NEAS_WORKER_MODEL_DISCOVERY_TIMEOUT_MS,
-} from "@/lib/neas-workforce-inference-budget";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -186,7 +181,7 @@ class GeminiModelError extends Error {
   }
 }
 
-async function requestGeminiDraft(apiKey: string, model: string, system: string, userPrompt: string, timeoutMs = 25_000): Promise<{ text: string; model: string }> {
+async function requestGeminiDraft(apiKey: string, model: string, system: string, userPrompt: string): Promise<{ text: string; model: string }> {
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -196,7 +191,7 @@ async function requestGeminiDraft(apiKey: string, model: string, system: string,
       generationConfig: { maxOutputTokens: 1200, temperature: 0.2 },
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -216,11 +211,11 @@ async function requestGeminiDraft(apiKey: string, model: string, system: string,
 // returns 404). Never strand the queue on one hardcoded ID: try the configured
 // model, then the current preference list, then whatever the account can actually
 // call via ListModels.
-async function listGeminiModels(apiKey: string, timeoutMs = 15_000): Promise<string[]> {
+async function listGeminiModels(apiKey: string): Promise<string[]> {
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
     headers: { "x-goog-api-key": apiKey },
     cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) return [];
   const payload = await response.json().catch(() => null) as {
@@ -239,20 +234,13 @@ function isModelUnavailable(status: number): boolean {
   return status === 400 || status === 404 || status === 429 || status >= 500;
 }
 
-// A single deadline covers model fallbacks and model discovery. The worker's
-// 60-second handler still needs time for database, lease, and audit writes.
 async function generateViaGemini(apiKey: string, system: string, userPrompt: string): Promise<{ text: string; model: string }> {
-  const deadlineAt = Date.now() + NEAS_WORKER_INFERENCE_BUDGET_MS;
   const attempted: string[] = [];
   const candidates = [...new Set([GEMINI_WORKER_MODEL, ...GEMINI_MODEL_PREFERENCE])];
   let lastError: Error | null = null;
   const tryModel = async (model: string) => {
-    const timeoutMs = getNeasWorkerRequestTimeout(deadlineAt);
-    if (timeoutMs <= 0) {
-      throw new Error("Gemini worker inference deadline was exhausted before another model attempt.");
-    }
     attempted.push(model);
-    return await requestGeminiDraft(apiKey, model, system, userPrompt, timeoutMs);
+    return await requestGeminiDraft(apiKey, model, system, userPrompt);
   };
   for (const model of candidates) {
     try {
@@ -262,14 +250,7 @@ async function generateViaGemini(apiKey: string, system: string, userPrompt: str
       if (!(error instanceof GeminiModelError) || !isModelUnavailable(error.status)) throw error;
     }
   }
-  const discoveryTimeoutMs = getNeasWorkerRequestTimeout(
-    deadlineAt,
-    Date.now(),
-    NEAS_WORKER_MODEL_DISCOVERY_TIMEOUT_MS,
-  );
-  const available = discoveryTimeoutMs > 0
-    ? await listGeminiModels(apiKey, discoveryTimeoutMs)
-    : [];
+  const available = await listGeminiModels(apiKey);
   const discovered = [
     ...GEMINI_MODEL_PREFERENCE.filter((id) => available.includes(id)),
     ...available.filter((id) => /flash/.test(id) && !/preview|tts|live|image|transcribe/.test(id)),
@@ -283,7 +264,7 @@ async function generateViaGemini(apiKey: string, system: string, userPrompt: str
     }
   }
   throw new Error(
-    "Gemini worker inference exhausted its shared deadline or found no usable model. Tried " + attempted.join(", ")
+    "Gemini worker inference failed: no usable model. Tried " + attempted.join(", ")
       + (available.length ? ". Account exposes: " + available.slice(0, 12).join(", ") + "." : ".")
       + (lastError ? " Last error: " + lastError.message.slice(0, 200) : ""),
   );

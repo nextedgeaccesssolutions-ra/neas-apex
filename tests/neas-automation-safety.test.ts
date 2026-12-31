@@ -16,7 +16,7 @@ const tsconfig = JSON.parse(read("tsconfig.json")) as {
 describe("NEAS APEX workflow safety", () => {
   it("probes the active production alias and a server-rendered voice landmark", () => {
     expect(autofix).toContain(
-      'PROD_URL: "https://neas-apex.nextedgeaccesssolutions.workers.dev"',
+      'PROD_URL: "https://neas-apex-nextedgeaccesssolutions-neas.vercel.app"',
     );
     expect(autofix).toContain("NEAS AI Core voice conversation");
     expect(widget).toContain('aria-label="NEAS AI Core voice conversation"');
