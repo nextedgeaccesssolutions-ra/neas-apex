@@ -365,6 +365,21 @@ function normalizeText(value: string): string {
     .trim();
 }
 
+export function isApprovedOfficialCommercialSourceUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return false;
+    }
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    return OFFICIAL_HOSTS.some(
+      (host) => hostname === host || hostname.endsWith("." + host),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getHourlyCommercialTopicGroup(
   now = new Date(),
 ): CommercialTopicGroup {
@@ -408,19 +423,6 @@ function parsePublishedAt(value?: string): string | null {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
 
-function isOfficialHost(rawUrl: string): boolean {
-  try {
-    const hostname = new URL(rawUrl).hostname
-      .toLowerCase()
-      .replace(/^www\./, "");
-    return OFFICIAL_HOSTS.some(
-      (host) => hostname === host || hostname.endsWith("." + host),
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function scoreCommercialSignal(
   result: Pick<
     GiieSearchResult,
@@ -453,7 +455,7 @@ export function scoreCommercialSignal(
   const commercialIntent = commercialPoints[signalType];
   const philippinesRelevance = PH_TERMS.test(text) ? 15 : 0;
   const projectSpecificity = PROJECT_TERMS.test(text) ? 15 : 0;
-  const sourceAuthority = isOfficialHost(result.url) ? 15 : 0;
+  const sourceAuthority = isApprovedOfficialCommercialSourceUrl(result.url) ? 15 : 0;
   const freshness =
     ageDays === null
       ? 0
@@ -538,62 +540,34 @@ export function buildCommercialSignals(
         discovery_score: scored.score,
         score_method: "commercial_opportunity_priority_v1",
         score_basis: scored.basis,
-        evidence_excerpt: result.description.slice(0, 1_500),
+        evidence_excerpt: result.description.slice(0, 1_200),
         verification_status: "unverified",
         lead_status: "new",
         publication_status: "blocked_unverified",
         publication_reason:
-          "Search-result metadata is an unverified lead. Public publishing requires source verification, independent corroboration, and a safe informational content classification.",
+          "Public search discoveries require independent official-source verification and human review before publication.",
       },
     ];
   });
 }
 
 export function evaluateAutoPublication(input: {
-  evidenceClass:
-    | "verified-official"
-    | "credible-secondary"
-    | "unverified-claim"
-    | "industry-opinion"
-    | "ai-generated-hypothesis";
+  evidenceClass: "verified-official" | "unverified" | "discovery-lead";
   independentSourceCount: number;
-  contentType:
-    | "market-summary"
-    | "company-claim"
-    | "pricing"
-    | "tender"
-    | "safety-guidance"
-    | "customer-communication";
+  contentType: "market-summary" | "tender-alert" | "contract-award" | "company-profile";
   hasSourceCitations: boolean;
 }): { eligible: boolean; reason: string } {
-  if (input.contentType !== "market-summary") {
-    return {
-      eligible: false,
-      reason: "This content category always requires owner approval.",
-    };
-  }
   if (input.evidenceClass !== "verified-official") {
-    return {
-      eligible: false,
-      reason:
-        "Only verified official evidence may enter automatic informational publishing.",
-    };
+    return { eligible: false, reason: "Evidence is not independently verified." };
   }
   if (input.independentSourceCount < 2) {
-    return {
-      eligible: false,
-      reason: "At least two independent corroborating sources are required.",
-    };
+    return { eligible: false, reason: "At least two independent official sources are required." };
   }
   if (!input.hasSourceCitations) {
-    return {
-      eligible: false,
-      reason: "Source citations are mandatory for automatic publishing.",
-    };
+    return { eligible: false, reason: "Source citations are required." };
   }
-  return {
-    eligible: true,
-    reason:
-      "Verified, corroborated, source-cited informational market summary meets the automatic publishing policy.",
-  };
+  if (input.contentType === "company-profile") {
+    return { eligible: false, reason: "Company profiles are not eligible for automated publication." };
+  }
+  return { eligible: true, reason: "Eligible for the controlled publication workflow." };
 }
