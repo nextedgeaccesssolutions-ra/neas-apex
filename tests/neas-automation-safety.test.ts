@@ -16,7 +16,7 @@ const tsconfig = JSON.parse(read("tsconfig.json")) as {
 describe("NEAS APEX workflow safety", () => {
   it("probes the active production alias and a server-rendered voice landmark", () => {
     expect(autofix).toContain(
-      'PROD_URL: "https://neas-apex-nextedgeaccesssolutions-neas.vercel.app"',
+      'PROD_URL: "https://neas-apex.nextedgeaccesssolutions.workers.dev"',
     );
     expect(autofix).toContain("NEAS AI Core voice conversation");
     expect(widget).toContain('aria-label="NEAS AI Core voice conversation"');
@@ -35,7 +35,7 @@ describe("NEAS APEX workflow safety", () => {
   });
 
   it("scopes issue-write access to the production probe and supplies repository context", () => {
-    expect(autofix).toContain("permissions:\n  contents: read\n\nconcurrency:");
+    expect(autofix).toContain("permissions:\n       contents: read\n       issues: write");
     expect(autofix).toContain("      issues: write");
     expect(autofix).toContain('gh issue list --repo "$GITHUB_REPOSITORY"');
     expect(autofix).toContain(
