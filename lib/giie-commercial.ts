@@ -580,7 +580,10 @@ export function evaluateAutoPublication(input: {
   hasSourceCitations: boolean;
 }): { eligible: boolean; reason: string } {
   if (input.evidenceClass !== "verified-official") {
-    return { eligible: false, reason: "Evidence is not independently verified." };
+    return {
+      eligible: false,
+      reason: "Evidence is not independently verified.",
+    };
   }
   if (input.independentSourceCount < 2) {
     return {
@@ -595,6 +598,7 @@ export function evaluateAutoPublication(input: {
     return {
       eligible: false,
       reason:
+        reason:
         "Only informational market summaries are eligible for the controlled publication workflow.",
     };
   }
