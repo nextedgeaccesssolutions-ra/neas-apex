@@ -559,7 +559,8 @@ export function buildCommercialSignals(
 }
 
 export function evaluateAutoPublication(input: {
-  evidenceClass: "verified-official" | "unverified" | "discovery-lead" | "unverified-claim";
+  evidenceClass:
+    "verified-official" | "unverified" | "discovery-lead" | "unverified-claim";
   independentSourceCount: number;
   contentType:
     | "market-summary"
