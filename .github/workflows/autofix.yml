@@ -108,7 +108,7 @@ jobs:
       contents: read
       issues: write
     env:
-      PROD_URL: "https://neas-apex-nextedgeaccesssolutions-neas.vercel.app"
+      PROD_URL: "https://neas-apex.nextedgeaccesssolutions.workers.dev"
       WORKER_PATH: "/api/internal/workforce/worker"
       VERCEL_PROTECTION_BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
     steps:

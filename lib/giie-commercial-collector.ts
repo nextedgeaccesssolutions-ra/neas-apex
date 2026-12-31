@@ -12,13 +12,24 @@ function databaseConfig() {
     throw new Error(
       "Commercial GIIE storage requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
     );
-  const parsed = new URL(baseUrl);
+
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error(
+      "Commercial GIIE storage requires a valid HTTPS Supabase project URL.",
+    );
+  }
+
   if (
     parsed.protocol !== "https:" ||
-    !parsed.hostname.endsWith(".supabase.co")
+    !parsed.hostname.endsWith(".supabase.co") ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0
   ) {
     throw new Error(
-      "Commercial GIIE storage requires the approved HTTPS Supabase project URL.",
+      "Commercial GIIE storage requires the approved HTTPS Supabase project URL without embedded credentials.",
     );
   }
   return { baseUrl, serviceKey };
