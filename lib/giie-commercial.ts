@@ -365,10 +365,17 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-export function isApprovedOfficialCommercialSourceUrl(rawUrl: string): boolean {
+export function isApprovedOfficialCommercialSourceUrl(
+  rawUrl: string,
+): boolean {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port
+    ) {
       return false;
     }
     const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
@@ -455,7 +462,9 @@ export function scoreCommercialSignal(
   const commercialIntent = commercialPoints[signalType];
   const philippinesRelevance = PH_TERMS.test(text) ? 15 : 0;
   const projectSpecificity = PROJECT_TERMS.test(text) ? 15 : 0;
-  const sourceAuthority = isApprovedOfficialCommercialSourceUrl(result.url) ? 15 : 0;
+  const sourceAuthority = isApprovedOfficialCommercialSourceUrl(result.url)
+    ? 15
+    : 0;
   const freshness =
     ageDays === null
       ? 0
@@ -552,22 +561,45 @@ export function buildCommercialSignals(
 }
 
 export function evaluateAutoPublication(input: {
-  evidenceClass: "verified-official" | "unverified" | "discovery-lead";
+  evidenceClass:
+    | "verified-official"
+    | "unverified"
+    | "discovery-lead"
+    | "unverified-claim";
   independentSourceCount: number;
-  contentType: "market-summary" | "tender-alert" | "contract-award" | "company-profile";
+  contentType:
+    | "market-summary"
+    | "tender-alert"
+    | "contract-award"
+    | "company-profile"
+    | "company-claim"
+    | "pricing"
+    | "tender"
+    | "safety-guidance"
+    | "customer-communication";
   hasSourceCitations: boolean;
 }): { eligible: boolean; reason: string } {
   if (input.evidenceClass !== "verified-official") {
     return { eligible: false, reason: "Evidence is not independently verified." };
   }
   if (input.independentSourceCount < 2) {
-    return { eligible: false, reason: "At least two independent official sources are required." };
+    return {
+      eligible: false,
+      reason: "At least two independent official sources are required.",
+    };
   }
   if (!input.hasSourceCitations) {
     return { eligible: false, reason: "Source citations are required." };
   }
-  if (input.contentType === "company-profile") {
-    return { eligible: false, reason: "Company profiles are not eligible for automated publication." };
+  if (input.contentType !== "market-summary") {
+    return {
+      eligible: false,
+      reason:
+        "Only informational market summaries are eligible for the controlled publication workflow.",
+    };
   }
-  return { eligible: true, reason: "Eligible for the controlled publication workflow." };
+  return {
+    eligible: true,
+    reason: "Eligible for the controlled publication workflow.",
+  };
 }
