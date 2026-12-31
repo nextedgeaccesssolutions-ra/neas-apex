@@ -165,7 +165,10 @@ export async function POST(request: NextRequest) {
 
   const parsed = briefSchema.safeParse(body.value);
   if (!parsed.success) {
-    return jsonError("Commercial brief does not meet the market-summary schema.", 422);
+    return jsonError(
+      "Commercial brief does not meet the market-summary schema.",
+      422,
+    );
   }
 
   const hosts = new Set<string>();
