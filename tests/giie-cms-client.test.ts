@@ -6,9 +6,7 @@ import {
 import { isApprovedOfficialCommercialSourceUrl } from "../lib/giie-commercial";
 
 describe("NEAS CMS connector signing", () => {
-  it(
-    "creates a stable SHA-256 HMAC for the timestamp, request id and exact body",
-    () => {
+  it("signs the exact request body with SHA-256 HMAC", () => {
     const body = JSON.stringify({ signalId: "signal-12345678" });
     const signature = createNeasCmsSignature(
       "a-test-secret-that-is-at-least-32-characters",
@@ -27,9 +25,7 @@ describe("NEAS CMS connector signing", () => {
     );
   });
 
-  it(
-    "rejects non-HTTPS, foreign-host, non-default-port and wrong-path endpoints",
-    () => {
+  it("rejects unsafe CMS endpoints", () => {
     expect(() =>
       resolveNeasCmsEndpoint(
         "http://www.nextedge-access-solutions.com/api/integrations/giie/commercial-briefs",
@@ -91,9 +87,7 @@ describe("approved official GIIE evidence sources", () => {
       ),
     ).toBe(false);
     expect(
-      isApprovedOfficialCommercialSourceUrl(
-        "https://doe.gov.ph:8443/tender",
-      ),
+      isApprovedOfficialCommercialSourceUrl("https://doe.gov.ph:8443/tender"),
     ).toBe(false);
   });
 });
