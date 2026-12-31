@@ -365,9 +365,7 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-export function isApprovedOfficialCommercialSourceUrl(
-  rawUrl: string,
-): boolean {
+export function isApprovedOfficialCommercialSourceUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (
@@ -562,10 +560,7 @@ export function buildCommercialSignals(
 
 export function evaluateAutoPublication(input: {
   evidenceClass:
-    | "verified-official"
-    | "unverified"
-    | "discovery-lead"
-    | "unverified-claim";
+    "verified-official" | "unverified" | "discovery-lead" | "unverified-claim";
   independentSourceCount: number;
   contentType:
     | "market-summary"
@@ -598,7 +593,6 @@ export function evaluateAutoPublication(input: {
     return {
       eligible: false,
       reason:
-        reason:
         "Only informational market summaries are eligible for the controlled publication workflow.",
     };
   }
