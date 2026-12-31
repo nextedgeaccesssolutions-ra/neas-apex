@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createNeasCmsSignature, resolveNeasCmsEndpoint } from "../lib/giie-cms-client";
+import {
+  createNeasCmsSignature,
+  resolveNeasCmsEndpoint,
+} from "../lib/giie-cms-client";
+import { isApprovedOfficialCommercialSourceUrl } from "../lib/giie-commercial";
 
 describe("NEAS CMS connector signing", () => {
   it("creates a stable SHA-256 HMAC for the timestamp, request id and exact body", () => {
@@ -30,5 +34,18 @@ describe("NEAS CMS connector signing", () => {
   it("accepts only the canonical production CMS integration endpoint", () => {
     expect(resolveNeasCmsEndpoint("https://www.nextedge-access-solutions.com/api/integrations/giie/commercial-briefs").hostname)
       .toBe("www.nextedge-access-solutions.com");
+  });
+});
+
+describe("approved official GIIE evidence sources", () => {
+  it("accepts HTTPS sources on the approved official host allowlist", () => {
+    expect(isApprovedOfficialCommercialSourceUrl("https://www.doe.gov.ph/renewable-energy")).toBe(true);
+    expect(isApprovedOfficialCommercialSourceUrl("https://philgeps.gov.ph/tenders")).toBe(true);
+  });
+
+  it("rejects unapproved, insecure and credential-bearing sources", () => {
+    expect(isApprovedOfficialCommercialSourceUrl("https://example.com/tender")).toBe(false);
+    expect(isApprovedOfficialCommercialSourceUrl("http://doe.gov.ph/tender")).toBe(false);
+    expect(isApprovedOfficialCommercialSourceUrl("https://user:pass@doe.gov.ph/tender")).toBe(false);
   });
 });
