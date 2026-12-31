@@ -598,7 +598,6 @@ export function evaluateAutoPublication(input: {
     return {
       eligible: false,
       reason:
-        reason:
         "Only informational market summaries are eligible for the controlled publication workflow.",
     };
   }
